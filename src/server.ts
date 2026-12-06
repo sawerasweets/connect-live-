@@ -23,15 +23,20 @@ registerSocketHandlers(io);
 
 const PORT = config.port;
 
-server.listen(PORT, () => {
-  console.log(`===================================================`);
-  console.log(`🚀 ConnectLive API Server running on port ${PORT}`);
-  console.log(`🌍 Environment: ${config.nodeEnv}`);
-  console.log(`🔒 Free-call server limit: ${config.platform.defaultFreeCallSeconds} seconds`);
-  console.log(`💎 Default Platform Commission: ${config.platform.defaultCommissionPercent}%`);
-  console.log(`===================================================`);
-  ensureInitialDatabaseSeeded();
-});
+async function bootstrapAndListen() {
+  await ensureInitialDatabaseSeeded();
+
+  server.listen(PORT, () => {
+    console.log(`===================================================`);
+    console.log(`🚀 ConnectLive API Server running on port ${PORT}`);
+    console.log(`🌍 Environment: ${config.nodeEnv}`);
+    console.log(`🔒 Free-call server limit: ${config.platform.defaultFreeCallSeconds} seconds`);
+    console.log(`💎 Default Platform Commission: ${config.platform.defaultCommissionPercent}%`);
+    console.log(`===================================================`);
+  });
+}
+
+bootstrapAndListen();
 
 // Graceful shutdown handling
 process.on('SIGTERM', async () => {

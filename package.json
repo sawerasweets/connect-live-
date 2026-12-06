@@ -5,11 +5,11 @@
   "main": "server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "prisma generate && tsc && prisma db push --accept-data-loss",
-    "postinstall": "prisma generate && tsc && prisma db push --accept-data-loss",
+    "build": "prisma generate && tsc && node scripts/run-prisma-push.js",
+    "postinstall": "prisma generate && tsc && node scripts/run-prisma-push.js",
     "start": "node server.js",
     "prisma:generate": "prisma generate",
-    "prisma:push": "prisma db push --accept-data-loss",
+    "prisma:push": "node scripts/run-prisma-push.js",
     "prisma:seed": "tsx prisma/seed.ts",
     "test": "jest --runInBand --detectOpenHandles"
   },

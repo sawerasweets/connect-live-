@@ -60,7 +60,7 @@ app.get('/health', (req: Request, res: Response) => {
   res.status(200).json({
     status: 'healthy',
     service: 'ConnectLive Backend API',
-    version: '1.0.0',
+    version: '1.0.1',
     timestamp: new Date().toISOString(),
     environment: config.nodeEnv,
   });

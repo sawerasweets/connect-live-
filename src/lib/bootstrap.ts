@@ -1,3 +1,4 @@
+import { execSync } from 'child_process';
 import prisma from './prisma';
 import { hashPassword } from '../utils/password';
 
@@ -7,6 +8,16 @@ import { hashPassword } from '../utils/password';
  */
 export async function ensureInitialDatabaseSeeded(): Promise<void> {
   try {
+    try {
+      await prisma.user.count();
+    } catch {
+      console.log('🛠️ Database tables missing in runtime location — syncing schema...');
+      execSync('npx prisma db push --accept-data-loss --skip-generate', {
+        stdio: 'inherit',
+        env: process.env,
+      });
+    }
+
     const existingUsers = await prisma.user.count();
     if (existingUsers > 0) {
       // Backfill missing usernames for legacy accounts
