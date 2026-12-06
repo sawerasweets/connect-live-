@@ -1,6 +1,54 @@
-import { execSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+import { execFileSync } from 'child_process';
 import prisma from './prisma';
 import { hashPassword } from '../utils/password';
+
+async function syncSchemaIfNeeded(): Promise<void> {
+  try {
+    await prisma.user.count();
+    await prisma.payoutAccount.count();
+    return;
+  } catch {
+    console.log('🛠️ Database schema incomplete in runtime location — initializing tables...');
+  }
+
+  // Try Prisma CLI using current Node executable first
+  try {
+    const prismaCli = path.join(process.cwd(), 'node_modules', 'prisma', 'build', 'index.js');
+    if (fs.existsSync(prismaCli)) {
+      execFileSync(process.execPath, [prismaCli, 'db', 'push', '--accept-data-loss', '--skip-generate'], {
+        stdio: 'inherit',
+        env: process.env,
+      });
+      await prisma.user.count();
+      await prisma.payoutAccount.count();
+      return;
+    }
+  } catch (cliErr) {
+    console.warn('⚠️ Prisma CLI runtime push fallback triggered:', cliErr);
+  }
+
+  // Fallback: Apply idempotent SQLite DDL directly via PrismaClient (zero subprocess needed)
+  try {
+    const initSqlPath = path.join(process.cwd(), 'prisma', 'init.sql');
+    if (fs.existsSync(initSqlPath)) {
+      const sqlContent = fs.readFileSync(initSqlPath, 'utf8');
+      const statements = sqlContent
+        .split(/;\s*(?:\r?\n|$)/)
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+      for (const stmt of statements) {
+        await prisma.$executeRawUnsafe(stmt).catch(() => {});
+      }
+    }
+    // Safe column upgrade for legacy User tables lacking username
+    await prisma.$executeRawUnsafe('ALTER TABLE "User" ADD COLUMN "username" TEXT;').catch(() => {});
+    await prisma.$executeRawUnsafe('CREATE UNIQUE INDEX IF NOT EXISTS "User_username_key" ON "User"("username");').catch(() => {});
+  } catch (ddlErr) {
+    console.error('❌ SQLite fallback DDL failed:', ddlErr);
+  }
+}
 
 /**
  * Automatically populates initial settings, coin packages, gifts, demo accounts,
@@ -8,15 +56,7 @@ import { hashPassword } from '../utils/password';
  */
 export async function ensureInitialDatabaseSeeded(): Promise<void> {
   try {
-    try {
-      await prisma.user.count();
-    } catch {
-      console.log('🛠️ Database tables missing in runtime location — syncing schema...');
-      execSync('npx prisma db push --accept-data-loss --skip-generate', {
-        stdio: 'inherit',
-        env: process.env,
-      });
-    }
+    await syncSchemaIfNeeded();
 
     const existingUsers = await prisma.user.count();
     if (existingUsers > 0) {

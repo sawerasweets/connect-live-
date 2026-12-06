@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { config } from './config';
 import { errorHandler } from './middlewares/errorHandler';
+import prisma from './lib/prisma';
 
 // Route imports
 import authRoutes from './routes/auth.routes';
@@ -56,13 +57,33 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 // Health check endpoint
-app.get('/health', (req: Request, res: Response) => {
+app.get('/health', async (req: Request, res: Response) => {
+  let dbReady = false;
+  let usersCount = 0;
+  try {
+    usersCount = await prisma.user.count();
+    dbReady = true;
+  } catch {
+    dbReady = false;
+  }
+  const dbUrl = process.env.DATABASE_URL || '';
+  const storageMode = dbUrl.startsWith('file:/')
+    ? 'persistent-home-sqlite'
+    : dbUrl.startsWith('file:')
+      ? 'local-sqlite'
+      : 'external-db';
+
   res.status(200).json({
     status: 'healthy',
     service: 'ConnectLive Backend API',
-    version: '1.0.1',
+    version: '1.0.2',
     timestamp: new Date().toISOString(),
     environment: config.nodeEnv,
+    database: {
+      ready: dbReady,
+      storage: storageMode,
+      usersCount,
+    },
   });
 });
 
