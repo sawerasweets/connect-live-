@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://royalshoes.store/sitemap.xml

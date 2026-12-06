@@ -1,0 +1,510 @@
+// Prisma schema for ConnectLive
+// Configured with SQLite for seamless local development and automated testing
+// Production PostgreSQL schema is maintained in schema.postgresql.prisma
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x", "debian-openssl-1.1.x", "rhel-openssl-3.0.x", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String           @id @default(uuid())
+  display_name       String
+  email              String?          @unique
+  phone              String?          @unique
+  password_hash      String
+  role               String           @default("USER") // USER, CREATOR, ADMIN
+  country_code       String           @default("US")
+  preferred_language String           @default("en")
+  date_of_birth      DateTime?
+  avatar_url         String?
+  bio                String?
+  is_online          Boolean          @default(false)
+  last_seen          DateTime         @default(now())
+  account_status     String           @default("ACTIVE") // ACTIVE, SUSPENDED, BANNED
+  created_at         DateTime         @default(now())
+  updated_at         DateTime         @updatedAt
+
+  creator_profile    CreatorProfile?
+  creator_rate       CreatorRate?
+  coin_wallet        CoinWallet?
+  creator_wallet     CreatorWallet?
+
+  calls_as_caller    VideoSession[]   @relation("CallerSessions")
+  calls_as_creator   VideoSession[]   @relation("CreatorSessions")
+  sent_messages      PrivateMessage[] @relation("SentMessages")
+  received_messages  PrivateMessage[] @relation("ReceivedMessages")
+  coin_purchases     CoinPurchase[]
+  withdrawal_requests WithdrawalRequest[]
+  reports_filed      Report[]         @relation("ReporterRelation")
+  reports_against    Report[]         @relation("ReportedUserRelation")
+  blocked_users      Block[]          @relation("BlockerRelation")
+  blocked_by         Block[]          @relation("BlockedUserRelation")
+  notifications      Notification[]
+  refresh_tokens     RefreshToken[]
+  audit_logs         AdminAuditLog[]  @relation("AdminRelation")
+  daily_rewards      DailyReward[]
+  free_call_records  FreeCallRecord[]
+
+  // Social Followers, Reels, Live Streaming, Gifts, Tasks & Games
+  following          Follow[]         @relation("FollowerRelation")
+  followers          Follow[]         @relation("FollowingRelation")
+  reels              Reel[]
+  reel_likes         ReelLike[]
+  reel_comments      ReelComment[]
+  live_streams       LiveStream[]     @relation("HostStreams")
+  gifts_sent         LiveGift[]       @relation("GiftSender")
+  gifts_received     LiveGift[]       @relation("GiftHost")
+  task_claims        TaskClaim[]
+  game_sessions      GameSession[]
+
+  @@index([country_code])
+  @@index([role])
+  @@index([account_status])
+}
+
+model CreatorProfile {
+  id                   String    @id @default(uuid())
+  user_id              String    @unique
+  creator_status       String    @default("PENDING") // PENDING, APPROVED, REJECTED, SUSPENDED
+  verification_status  String    @default("UNVERIFIED") // UNVERIFIED, PENDING, VERIFIED, REJECTED
+  monetization_enabled Boolean   @default(false)
+  id_document_url      String?
+  id_verified_at       DateTime?
+  approved_at          DateTime?
+  rejection_reason     String?
+  category             String    @default("General")
+  followers_count      Int       @default(0)
+  total_calls_count    Int       @default(0)
+  rating               Float     @default(5.0)
+  created_at           DateTime  @default(now())
+  updated_at           DateTime  @updatedAt
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([creator_status])
+  @@index([verification_status])
+}
+
+model CreatorRate {
+  id                     String   @id @default(uuid())
+  creator_id             String   @unique
+  video_coins_per_minute Int      @default(60)
+  message_coins          Int      @default(5)
+  updated_at             DateTime @updatedAt
+
+  user User @relation(fields: [creator_id], references: [id], onDelete: Cascade)
+}
+
+model AppSetting {
+  id                 String   @id @default(uuid())
+  setting_key        String   @unique
+  setting_value      String
+  currency_or_scope  String   @default("GLOBAL")
+  description        String?
+  updated_by         String?
+  updated_at         DateTime @updatedAt
+
+  @@index([setting_key])
+}
+
+model CoinWallet {
+  id              String   @id @default(uuid())
+  user_id         String   @unique
+  available_coins Int      @default(0)
+  reserved_coins  Int      @default(0)
+  updated_at      DateTime @updatedAt
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model CreatorWallet {
+  id               String   @id @default(uuid())
+  creator_id       String   @unique
+  pending_amount   Float    @default(0.0) // Stored in major currency units with 2 decimal precision
+  available_amount Float    @default(0.0)
+  reserved_amount  Float    @default(0.0)
+  withdrawn_amount Float    @default(0.0)
+  currency         String   @default("USD")
+  updated_at       DateTime @updatedAt
+
+  user User @relation(fields: [creator_id], references: [id], onDelete: Cascade)
+}
+
+model WalletTransaction {
+  id                String   @id @default(uuid())
+  idempotency_key   String   @unique
+  transaction_type  String   // PURCHASE, CALL_RESERVE, CALL_SETTLEMENT, CALL_REFUND, MESSAGE_PAYMENT, CREATOR_EARNING, WITHDRAWAL_RESERVE, WITHDRAWAL_PAID, WITHDRAWAL_REFUND, DAILY_REWARD
+  user_id           String?
+  creator_id        String?
+  coin_amount       Int      @default(0)
+  gross_amount      Float    @default(0.0)
+  commission_amount Float    @default(0.0)
+  creator_amount    Float    @default(0.0)
+  currency          String   @default("USD")
+  status            String   @default("COMPLETED") // PENDING, COMPLETED, FAILED, REVERSED
+  reference_type    String   // CALL, MESSAGE, PURCHASE, WITHDRAWAL, REWARD, SYSTEM
+  reference_id      String?
+  created_at        DateTime @default(now())
+
+  @@index([user_id])
+  @@index([creator_id])
+  @@index([transaction_type])
+  @@index([idempotency_key])
+}
+
+model VideoSession {
+  id                       String    @id @default(uuid())
+  caller_id                String
+  creator_id               String
+  provider_session_id      String    @unique
+  call_type                String    @default("FREE") // FREE, PAID
+  started_at               DateTime?
+  ended_at                 DateTime?
+  verified_duration_seconds Int      @default(0)
+  rate_snapshot            Int       @default(0)
+  commission_snapshot      Float     @default(0.20)
+  coin_charge              Int       @default(0)
+  status                   String    @default("REQUESTED") // REQUESTED, ACCEPTED, REJECTED, MISSED, ACTIVE, COMPLETED, DROPPED, EXPIRED
+  termination_reason       String?
+  created_at               DateTime  @default(now())
+
+  caller  User @relation("CallerSessions", fields: [caller_id], references: [id], onDelete: Cascade)
+  creator User @relation("CreatorSessions", fields: [creator_id], references: [id], onDelete: Cascade)
+
+  @@index([caller_id])
+  @@index([creator_id])
+  @@index([status])
+}
+
+model PrivateMessage {
+  id                  String   @id @default(uuid())
+  conversation_id     String
+  sender_id           String
+  receiver_id         String
+  message_type        String   @default("TEXT") // TEXT, IMAGE, SYSTEM
+  content             String
+  delivery_status     String   @default("SENT") // SENT, DELIVERED, READ, FAILED
+  coin_charge         Int      @default(0)
+  rate_snapshot       Int      @default(0)
+  commission_snapshot Float    @default(0.20)
+  created_at          DateTime @default(now())
+
+  sender   User @relation("SentMessages", fields: [sender_id], references: [id], onDelete: Cascade)
+  receiver User @relation("ReceivedMessages", fields: [receiver_id], references: [id], onDelete: Cascade)
+
+  @@index([conversation_id])
+  @@index([sender_id])
+  @@index([receiver_id])
+}
+
+model CoinPurchase {
+  id                      String    @id @default(uuid())
+  user_id                 String
+  provider                String    // SANDBOX, GOOGLE_PLAY, APP_STORE, STRIPE, EASYPAISA, JAZZCASH
+  provider_transaction_id String    @unique
+  idempotency_key         String    @unique
+  package_id              String
+  amount_paid             Float
+  currency                String    @default("USD")
+  coins_credited          Int
+  status                  String    @default("COMPLETED") // PENDING, COMPLETED, FAILED, REFUNDED
+  verified_at             DateTime?
+  created_at              DateTime  @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([provider_transaction_id])
+}
+
+model WithdrawalRequest {
+  id                 String    @id @default(uuid())
+  creator_id         String
+  amount             Float
+  currency           String    @default("USD")
+  payout_method      String    // BANK_TRANSFER, EASYPAISA, JAZZCASH, PAYPAL, STRIPE
+  payout_details     String    // JSON string with masked account number / title
+  status             String    @default("PENDING") // PENDING, UNDER_REVIEW, APPROVED, PROCESSING, PAID, REJECTED, FAILED, CANCELLED
+  provider_reference String?
+  rejection_reason   String?
+  requested_at       DateTime  @default(now())
+  reviewed_at        DateTime?
+  reviewed_by        String?
+  paid_at            DateTime?
+
+  creator User @relation(fields: [creator_id], references: [id], onDelete: Cascade)
+
+  @@index([creator_id])
+  @@index([status])
+}
+
+model Report {
+  id                 String   @id @default(uuid())
+  reporter_id        String
+  reported_user_id   String
+  reason             String
+  evidence_reference String?
+  status             String   @default("PENDING") // PENDING, UNDER_REVIEW, RESOLVED, DISMISSED
+  action_taken       String?
+  reviewed_by        String?
+  created_at         DateTime @default(now())
+
+  reporter     User @relation("ReporterRelation", fields: [reporter_id], references: [id], onDelete: Cascade)
+  reported_user User @relation("ReportedUserRelation", fields: [reported_user_id], references: [id], onDelete: Cascade)
+
+  @@index([reporter_id])
+  @@index([reported_user_id])
+  @@index([status])
+}
+
+model Block {
+  id         String   @id @default(uuid())
+  blocker_id String
+  blocked_id String
+  created_at DateTime @default(now())
+
+  blocker User @relation("BlockerRelation", fields: [blocker_id], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockedUserRelation", fields: [blocked_id], references: [id], onDelete: Cascade)
+
+  @@unique([blocker_id, blocked_id])
+  @@index([blocker_id])
+  @@index([blocked_id])
+}
+
+model Notification {
+  id         String    @id @default(uuid())
+  user_id    String
+  type       String    // CALL, MESSAGE, EARNING, WITHDRAWAL, SYSTEM, REWARD
+  title      String
+  body       String
+  payload    String?   // JSON string
+  read_at    DateTime?
+  created_at DateTime  @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([read_at])
+}
+
+model AdminAuditLog {
+  id          String   @id @default(uuid())
+  admin_id    String
+  action      String   // SETTING_UPDATE, CREATOR_APPROVAL, WITHDRAWAL_APPROVAL, USER_BAN, etc.
+  target_type String
+  target_id   String
+  old_value   String?
+  new_value   String?
+  reason      String
+  created_at  DateTime @default(now())
+
+  admin User @relation("AdminRelation", fields: [admin_id], references: [id], onDelete: Cascade)
+
+  @@index([admin_id])
+  @@index([target_type])
+  @@index([created_at])
+}
+
+model RefreshToken {
+  id         String   @id @default(uuid())
+  user_id    String
+  token_hash String   @unique
+  expires_at DateTime
+  revoked    Boolean  @default(false)
+  created_at DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([token_hash])
+}
+
+model CoinPackage {
+  id          String   @id @default(uuid())
+  name        String
+  coins       Int
+  bonus_coins Int      @default(0)
+  price       Float
+  currency    String   @default("USD")
+  badge       String?
+  is_active   Boolean  @default(true)
+  sort_order  Int      @default(0)
+  created_at  DateTime @default(now())
+}
+
+model DailyReward {
+  id            String   @id @default(uuid())
+  user_id       String
+  reward_day    Int      // 1 to 7
+  coins_awarded Int
+  claimed_at    DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([claimed_at])
+}
+
+model FreeCallRecord {
+  id               String   @id @default(uuid())
+  caller_id        String
+  creator_id       String
+  duration_seconds Int      @default(0)
+  session_date     DateTime @default(now())
+
+  caller User @relation(fields: [caller_id], references: [id], onDelete: Cascade)
+
+  @@index([caller_id])
+  @@index([creator_id])
+  @@index([session_date])
+}
+
+model Follow {
+  id           String   @id @default(uuid())
+  follower_id  String
+  following_id String
+  created_at   DateTime @default(now())
+
+  follower  User @relation("FollowerRelation", fields: [follower_id], references: [id], onDelete: Cascade)
+  following User @relation("FollowingRelation", fields: [following_id], references: [id], onDelete: Cascade)
+
+  @@unique([follower_id, following_id])
+  @@index([follower_id])
+  @@index([following_id])
+}
+
+model Reel {
+  id             String   @id @default(uuid())
+  author_id      String
+  title          String
+  caption        String?
+  video_url      String
+  thumbnail_url  String?
+  music_name     String   @default("Original Sound")
+  likes_count    Int      @default(0)
+  comments_count Int      @default(0)
+  views_count    Int      @default(0)
+  created_at     DateTime @default(now())
+
+  author   User          @relation(fields: [author_id], references: [id], onDelete: Cascade)
+  likes    ReelLike[]
+  comments ReelComment[]
+
+  @@index([author_id])
+  @@index([created_at])
+}
+
+model ReelLike {
+  id         String   @id @default(uuid())
+  reel_id    String
+  user_id    String
+  created_at DateTime @default(now())
+
+  reel Reel @relation(fields: [reel_id], references: [id], onDelete: Cascade)
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([reel_id, user_id])
+  @@index([reel_id])
+  @@index([user_id])
+}
+
+model ReelComment {
+  id         String   @id @default(uuid())
+  reel_id    String
+  user_id    String
+  content    String
+  created_at DateTime @default(now())
+
+  reel Reel @relation(fields: [reel_id], references: [id], onDelete: Cascade)
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([reel_id])
+  @@index([created_at])
+}
+
+model GiftItem {
+  id             String   @id @default(uuid())
+  name           String
+  emoji          String
+  coin_cost      Int
+  animation_type String   @default("SPARKLE") // SPARKLE, HEART, FIRE, ROCKET, CROWN
+  sort_order     Int      @default(0)
+  is_active      Boolean  @default(true)
+  created_at     DateTime @default(now())
+}
+
+model LiveStream {
+  id                String    @id @default(uuid())
+  host_id           String
+  title             String
+  category          String    @default("Chat & Chill")
+  status            String    @default("LIVE") // LIVE, ENDED
+  viewer_count      Int       @default(0)
+  total_gifts_coins Int       @default(0)
+  started_at        DateTime  @default(now())
+  ended_at          DateTime?
+
+  host  User       @relation("HostStreams", fields: [host_id], references: [id], onDelete: Cascade)
+  gifts LiveGift[]
+
+  @@index([host_id])
+  @@index([status])
+  @@index([started_at])
+}
+
+model LiveGift {
+  id          String   @id @default(uuid())
+  stream_id   String
+  sender_id   String
+  host_id     String
+  gift_id     String
+  gift_name   String
+  gift_emoji  String
+  coin_amount Int
+  quantity    Int      @default(1)
+  created_at  DateTime @default(now())
+
+  stream LiveStream @relation(fields: [stream_id], references: [id], onDelete: Cascade)
+  sender User       @relation("GiftSender", fields: [sender_id], references: [id], onDelete: Cascade)
+  host   User       @relation("GiftHost", fields: [host_id], references: [id], onDelete: Cascade)
+
+  @@index([stream_id])
+  @@index([host_id])
+  @@index([sender_id])
+}
+
+model TaskClaim {
+  id            String   @id @default(uuid())
+  user_id       String
+  task_key      String
+  coins_awarded Int
+  claimed_date  String   // YYYY-MM-DD for daily tasks or 'ONCE' for one-time milestones
+  claimed_at    DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, task_key, claimed_date])
+  @@index([user_id])
+}
+
+model GameSession {
+  id           String   @id @default(uuid())
+  user_id      String
+  game_type    String   // SPIN_WHEEL, TREASURE_CHEST, DICE_ROLL
+  bet_coins    Int
+  win_coins    Int
+  net_coins    Int
+  result_label String
+  created_at   DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([created_at])
+}

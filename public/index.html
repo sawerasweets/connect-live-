@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ConnectLive — Live Video Chat, Reels, Gifts &amp; Games | Official Android App</title>
+  <meta name="description" content="Download ConnectLive Official Android App. Go Live, send virtual gifts, watch &amp; upload short Reels, make 1-on-1 HD video calls, play mini-games, and earn daily coin rewards." />
+  <meta name="keywords" content="ConnectLive, ConnectLive APK download, live video chat app, reels app, creator earning app, social discovery android apk" />
+  <meta property="og:title" content="ConnectLive — Live Video, Reels &amp; Creator Community" />
+  <meta property="og:description" content="Go Live, share Reels, follow creators, play games &amp; earn coin rewards. Download the official Android APK directly." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://royalshoes.store/" />
+  <style>
+    :root {
+      --bg: #0A0418;
+      --surface: #120A2A;
+      --card: #1A0F36;
+      --border: #2D1656;
+      --violet: #7C3AED;
+      --magenta: #EC4899;
+      --cyan: #06B6D4;
+      --green: #22C55E;
+      --gold: #EAB308;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top right, #230F4D 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .container { max-width: 1080px; margin: 0 auto; padding: 24px 20px 60px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 0 36px; flex-wrap: wrap; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; }
+    .brand-badge {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--violet), var(--magenta));
+      display: grid; place-items: center; font-size: 20px;
+      box-shadow: 0 8px 24px rgba(236, 72, 153, 0.35);
+    }
+    .brand span { color: var(--magenta); }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #86EFAC; padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    .hero {
+      background: linear-gradient(145deg, rgba(124, 58, 237, 0.16), rgba(18, 10, 42, 0.92));
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 42px 28px;
+      text-align: center;
+      margin-bottom: 36px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    .tag {
+      display: inline-block; padding: 5px 14px; border-radius: 999px;
+      background: rgba(236, 72, 153, 0.16); color: #F9A8D4;
+      border: 1px solid rgba(236, 72, 153, 0.4); font-size: 12px; font-weight: 700;
+      margin-bottom: 16px; letter-spacing: 0.4px;
+    }
+    h1 { font-size: clamp(28px, 5vw, 46px); line-height: 1.15; margin-bottom: 14px; font-weight: 800; }
+    h1 em {
+      font-style: normal;
+      background: linear-gradient(90deg, #C084FC, var(--magenta));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .subtitle { max-width: 660px; margin: 0 auto 28px; color: var(--muted); font-size: 16px; }
+    .cta-row { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: linear-gradient(135deg, var(--violet), var(--magenta));
+      color: #fff; text-decoration: none; font-weight: 800; font-size: 16px;
+      padding: 16px 32px; border-radius: 16px;
+      box-shadow: 0 12px 32px rgba(236, 72, 153, 0.4);
+      transition: transform .15s ease;
+    }
+    .btn-primary:hover { transform: translateY(-2px); }
+    .meta-info { margin-top: 16px; font-size: 12px; color: var(--muted); }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px; margin-bottom: 36px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 18px; padding: 22px;
+    }
+    .card-icon { font-size: 28px; margin-bottom: 10px; }
+    .card h3 { font-size: 17px; margin-bottom: 6px; color: #fff; }
+    .card p { font-size: 13.5px; color: var(--muted); }
+    .steps {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 20px; padding: 26px; margin-bottom: 32px;
+    }
+    .steps h2 { font-size: 20px; margin-bottom: 14px; }
+    .step-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    .step-item { background: var(--surface); padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); font-size: 13px; color: #CBD5E1; }
+    .step-item strong { color: var(--magenta); display: block; margin-bottom: 4px; }
+    footer { text-align: center; color: var(--muted); font-size: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-badge">📡</div>
+        <div>Connect<span>Live</span></div>
+      </div>
+      <div class="status-pill" id="server-status">
+        <span class="dot"></span>
+        <span>Checking Live Server...</span>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="tag">OFFICIAL ANDROID RELEASE • 18+ SOCIAL &amp; CREATOR PLATFORM</div>
+      <h1>Go Live, Share Reels &amp; <em>Connect Worldwide</em></h1>
+      <p class="subtitle">
+        Stream live video with real-time gifts, watch &amp; upload vertical Reels, follow favorite creators,
+        enjoy 1-on-1 HD video calls, play coin mini-games, and earn daily bonus rewards.
+      </p>
+      <div class="cta-row">
+        <a href="/download" class="btn-primary">
+          <span>⬇️</span>
+          <span>Download ConnectLive APK</span>
+        </a>
+      </div>
+      <div class="meta-info">
+        Version 1.0.0 • Android 7.0+ (APK Direct Install) • Free +50 Welcome Coins on Sign Up
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <div class="card-icon">🎥</div>
+        <h3>Live Streaming &amp; Gifts</h3>
+        <p>Broadcast live anytime, chat in real time with viewers, and send or receive animated virtual gifts.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎬</div>
+        <h3>ConnectReels Feed</h3>
+        <p>Swipe through trending short videos, upload clips straight from your gallery, like, comment &amp; grow.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">👥</div>
+        <h3>Profiles &amp; Followers</h3>
+        <p>Build your public profile, track Followers &amp; Following lists, and connect with verified creators.</p>
+      </div>
+      <div class="card">
+        <div class="card-icon">🎮</div>
+        <h3>Mini-Games &amp; Tasks</h3>
+        <p>Play Spin Wheel, Mystery Treasure Chest &amp; Lucky Dice, plus claim daily mission coin rewards.</p>
+      </div>
+    </section>
+
+    <section class="steps">
+      <h2>How to Install on Android (30 Seconds)</h2>
+      <div class="step-list">
+        <div class="step-item">
+          <strong>1. Tap Download APK</strong>
+          Click "Download ConnectLive APK" above to download <code>ConnectLive.apk</code> directly to your phone.
+        </div>
+        <div class="step-item">
+          <strong>2. Allow Install</strong>
+          Open the downloaded file and tap "Settings → Allow from this source" if Android prompts for permission.
+        </div>
+        <div class="step-item">
+          <strong>3. Sign Up &amp; Enjoy</strong>
+          Create your account to receive +50 Welcome Coins instantly and start exploring Live, Reels &amp; Games!
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      &copy; 2026 ConnectLive Platform • Hosted Live at royalshoes.store • 18+ Community Guidelines Apply
+    </footer>
+  </div>
+
+  <script>
+    fetch('/health')
+      .then(r => r.json())
+      .then(d => {
+        const el = document.getElementById('server-status');
+        if (d && d.status === 'healthy') {
+          el.innerHTML = '<span class="dot"></span><span>Live Server Online</span>';
+        }
+      })
+      .catch(() => {
+        const el = document.getElementById('server-status');
+        el.style.borderColor = 'rgba(239,68,68,0.4)';
+        el.innerHTML = '<span>Server Connecting...</span>';
+      });
+  </script>
+</body>
+</html>

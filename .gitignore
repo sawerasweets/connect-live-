@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+prisma/*.db
+prisma/*.db-journal
+uploads/*
+!uploads/.gitkeep
+public/downloads/*.apk
+*.log
