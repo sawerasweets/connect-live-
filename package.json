@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "prisma generate && tsc && prisma db push",
-    "postinstall": "prisma generate",
+    "postinstall": "prisma generate && tsc && prisma db push",
     "start": "node server.js",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push",
