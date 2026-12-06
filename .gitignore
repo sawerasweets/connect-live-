@@ -7,5 +7,4 @@ prisma/*.db
 prisma/*.db-journal
 uploads/*
 !uploads/.gitkeep
-public/downloads/*.apk
 *.log
