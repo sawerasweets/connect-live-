@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { AuthController, registerSchema, loginSchema, refreshSchema } from '../controllers/auth.controller';
+import {
+  AuthController,
+  registerSchema,
+  loginSchema,
+  refreshSchema,
+  changePasswordSchema,
+} from '../controllers/auth.controller';
 import { validateBody } from '../middlewares/validate';
 import { authenticate } from '../middlewares/auth';
 
@@ -10,5 +16,6 @@ router.post('/login', validateBody(loginSchema), AuthController.login);
 router.post('/refresh', validateBody(refreshSchema), AuthController.refresh);
 router.post('/logout', AuthController.logout);
 router.get('/me', authenticate, AuthController.getMe);
+router.post('/change-password', authenticate, validateBody(changePasswordSchema), AuthController.changePassword);
 
 export default router;

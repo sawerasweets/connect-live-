@@ -22,6 +22,7 @@ import liveRoutes from './routes/live.routes';
 import engagementRoutes from './routes/engagement.routes';
 
 const app: Application = express();
+app.set('trust proxy', 1);
 
 // Security and utility middlewares
 app.use(helmet({ crossOriginResourcePolicy: false, contentSecurityPolicy: false }));
@@ -36,13 +37,19 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 app.use(express.static(path.join(process.cwd(), 'public')));
 
-// Rate limiting (100 requests per 15 minutes per IP for general endpoints, disabled in test mode)
+// Rate limiting behind Cloudflare / Hostinger proxy (disabled in test mode)
 if (process.env.NODE_ENV !== 'test') {
   const limiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 300,
+    max: 500,
     standardHeaders: true,
     legacyHeaders: false,
+    validate: { xForwardedForHeader: false },
+    keyGenerator: (req: Request) => {
+      const cfIp = req.headers['cf-connecting-ip'];
+      if (typeof cfIp === 'string' && cfIp.trim()) return cfIp.trim();
+      return req.ip || 'unknown';
+    },
     message: { success: false, error: 'Too many requests. Please try again later.' },
   });
   app.use('/api/', limiter);

@@ -4,7 +4,9 @@ import { AuthenticatedRequest } from '../middlewares/auth';
 import { z } from 'zod';
 
 export const updateProfileSchema = z.object({
-  display_name: z.string().min(2).max(50).optional(),
+  username: z.string().trim().min(3).max(30).optional().or(z.literal('')),
+  display_name: z.string().trim().min(2).max(50).optional(),
+  phone: z.string().trim().min(7).max(20).optional().or(z.literal('')),
   avatar_url: z.string().url().optional(),
   bio: z.string().max(500).optional(),
   country_code: z.string().length(2).optional(),

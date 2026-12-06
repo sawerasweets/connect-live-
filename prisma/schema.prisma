@@ -14,6 +14,7 @@ datasource db {
 
 model User {
   id                 String           @id @default(uuid())
+  username           String?          @unique
   display_name       String
   email              String?          @unique
   phone              String?          @unique
@@ -62,6 +63,7 @@ model User {
   gifts_received     LiveGift[]       @relation("GiftHost")
   task_claims        TaskClaim[]
   game_sessions      GameSession[]
+  payout_accounts    PayoutAccount[]
 
   @@index([country_code])
   @@index([role])
@@ -507,4 +509,21 @@ model GameSession {
 
   @@index([user_id])
   @@index([created_at])
+}
+
+model PayoutAccount {
+  id             String   @id @default(uuid())
+  user_id        String
+  method         String   // EASYPAISA, JAZZCASH, BANK_TRANSFER, PAYPAL, STRIPE
+  account_title  String
+  account_number String
+  bank_name      String?
+  branch_code    String?
+  is_default     Boolean  @default(false)
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
 }

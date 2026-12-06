@@ -8,7 +8,23 @@ import { hashPassword } from '../utils/password';
 export async function ensureInitialDatabaseSeeded(): Promise<void> {
   try {
     const existingUsers = await prisma.user.count();
-    if (existingUsers > 0) return;
+    if (existingUsers > 0) {
+      // Backfill missing usernames for legacy accounts
+      const legacyUsers = await prisma.user.findMany({
+        where: { username: null },
+        select: { id: true, display_name: true, email: true },
+      });
+      for (const u of legacyUsers) {
+        const base = (u.email?.split('@')[0] || u.display_name || 'user')
+          .toLowerCase()
+          .replace(/[^a-z0-9_]/g, '_')
+          .replace(/_+/g, '_')
+          .slice(0, 18);
+        const candidate = `${base || 'user'}_${u.id.slice(0, 4)}`;
+        await prisma.user.update({ where: { id: u.id }, data: { username: candidate } }).catch(() => {});
+      }
+      return;
+    }
 
     console.log('🌱 Empty database detected — initializing ConnectLive default catalog...');
 
@@ -62,6 +78,7 @@ export async function ensureInitialDatabaseSeeded(): Promise<void> {
 
     const admin = await prisma.user.create({
       data: {
+        username: 'admin',
         display_name: 'System Administrator',
         email: 'admin@connectlive.com',
         password_hash: adminHash,
@@ -74,6 +91,7 @@ export async function ensureInitialDatabaseSeeded(): Promise<void> {
 
     const creator1 = await prisma.user.create({
       data: {
+        username: 'ayesha_khan',
         display_name: 'Ayesha Khan',
         email: 'ayesha.creator@connectlive.com',
         password_hash: creatorHash,
@@ -103,6 +121,7 @@ export async function ensureInitialDatabaseSeeded(): Promise<void> {
 
     const user1 = await prisma.user.create({
       data: {
+        username: 'john_miller',
         display_name: 'John Miller',
         email: 'john.user@connectlive.com',
         password_hash: userHash,

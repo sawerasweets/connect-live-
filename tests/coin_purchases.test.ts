@@ -91,4 +91,38 @@ describe('Coin Purchases & Idempotency Tests (Section 8 & 16)', () => {
     // Balance must NOT have increased twice
     expect(balanceAfterSecond).toBe(balanceAfterFirst);
   });
+
+  test('Authenticated user can add, list, set default, and remove saved payout accounts', async () => {
+    const addRes = await request(app)
+      .post('/api/wallet/payout-accounts')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({
+        method: 'JAZZCASH',
+        account_title: 'John Miller',
+        account_number: '03001234567',
+      });
+
+    expect(addRes.status).toBe(201);
+    expect(addRes.body.success).toBe(true);
+    const accountId = addRes.body.data.id;
+
+    const listRes = await request(app)
+      .get('/api/wallet/payout-accounts')
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(listRes.status).toBe(200);
+    expect(Array.isArray(listRes.body.data)).toBe(true);
+    expect(listRes.body.data.some((a: any) => a.id === accountId)).toBe(true);
+
+    const defRes = await request(app)
+      .put(`/api/wallet/payout-accounts/${accountId}/default`)
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(defRes.status).toBe(200);
+    expect(defRes.body.data.is_default).toBe(true);
+
+    const delRes = await request(app)
+      .delete(`/api/wallet/payout-accounts/${accountId}`)
+      .set('Authorization', `Bearer ${userToken}`);
+    expect(delRes.status).toBe(200);
+    expect(delRes.body.success).toBe(true);
+  });
 });

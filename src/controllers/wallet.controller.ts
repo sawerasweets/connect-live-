@@ -11,6 +11,15 @@ export const verifyPurchaseSchema = z.object({
   purchase_token: z.string().optional(),
 });
 
+export const createPayoutAccountSchema = z.object({
+  method: z.enum(['BANK_TRANSFER', 'EASYPAISA', 'JAZZCASH', 'PAYPAL', 'STRIPE']),
+  account_title: z.string().trim().min(2).max(100),
+  account_number: z.string().trim().min(4).max(60),
+  bank_name: z.string().trim().max(80).optional().or(z.literal('')),
+  branch_code: z.string().trim().max(30).optional().or(z.literal('')),
+  is_default: z.boolean().optional(),
+});
+
 export class WalletController {
   static async getBalance(req: AuthenticatedRequest, res: Response, next: NextFunction) {
     try {
@@ -61,6 +70,42 @@ export class WalletController {
     try {
       const result = await WalletService.claimDailyReward(req.user!.id);
       res.status(200).json({ success: true, data: result });
+    } catch (error: any) {
+      next(error);
+    }
+  }
+
+  static async getPayoutAccounts(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const accounts = await WalletService.getPayoutAccounts(req.user!.id);
+      res.status(200).json({ success: true, data: accounts });
+    } catch (error: any) {
+      next(error);
+    }
+  }
+
+  static async addPayoutAccount(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const account = await WalletService.addPayoutAccount(req.user!.id, req.body);
+      res.status(201).json({ success: true, data: account });
+    } catch (error: any) {
+      next(error);
+    }
+  }
+
+  static async setDefaultPayoutAccount(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const account = await WalletService.setDefaultPayoutAccount(req.user!.id, req.params.accountId as string);
+      res.status(200).json({ success: true, data: account });
+    } catch (error: any) {
+      next(error);
+    }
+  }
+
+  static async deletePayoutAccount(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const result = await WalletService.deletePayoutAccount(req.user!.id, req.params.accountId as string);
+      res.status(200).json(result);
     } catch (error: any) {
       next(error);
     }

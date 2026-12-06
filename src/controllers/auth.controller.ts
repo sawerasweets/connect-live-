@@ -4,9 +4,10 @@ import { AuthenticatedRequest } from '../middlewares/auth';
 import { z } from 'zod';
 
 export const registerSchema = z.object({
-  display_name: z.string().min(2).max(50),
-  email: z.string().email().optional(),
-  phone: z.string().min(7).max(20).optional(),
+  username: z.string().trim().min(3).max(30).optional().or(z.literal('')),
+  display_name: z.string().trim().min(2).max(50),
+  email: z.string().trim().email().optional().or(z.literal('')),
+  phone: z.string().trim().min(7).max(20).optional().or(z.literal('')),
   password: z.string().min(6),
   country_code: z.string().length(2).optional(),
   preferred_language: z.string().max(10).optional(),
@@ -15,12 +16,17 @@ export const registerSchema = z.object({
 });
 
 export const loginSchema = z.object({
-  email_or_phone: z.string().min(3),
+  email_or_phone: z.string().trim().min(3),
   password: z.string().min(6),
 });
 
 export const refreshSchema = z.object({
   refreshToken: z.string().min(10),
+});
+
+export const changePasswordSchema = z.object({
+  current_password: z.string().min(6),
+  new_password: z.string().min(6),
 });
 
 export class AuthController {
@@ -64,6 +70,19 @@ export class AuthController {
     try {
       const user = await AuthService.getMe(req.user!.id);
       res.status(200).json({ success: true, data: user });
+    } catch (error: any) {
+      next(error);
+    }
+  }
+
+  static async changePassword(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+    try {
+      const result = await AuthService.changePassword(
+        req.user!.id,
+        req.body.current_password,
+        req.body.new_password
+      );
+      res.status(200).json(result);
     } catch (error: any) {
       next(error);
     }

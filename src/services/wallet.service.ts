@@ -148,6 +148,16 @@ export class WalletService {
         },
       });
 
+      // Record notification for instant user clarity
+      await tx.notification.create({
+        data: {
+          user_id: dto.userId,
+          type: 'REWARD',
+          title: 'Coins Added to Wallet',
+          body: `+${totalCoinsToCredit} coins (${pkg.name}) credited instantly to your wallet.`,
+        },
+      });
+
       return { purchase, wallet, transaction };
     });
 
@@ -155,6 +165,7 @@ export class WalletService {
       success: true,
       message: `Successfully credited ${totalCoinsToCredit} coins.`,
       ...result,
+      coin_balance: result.wallet.available_coins,
       is_duplicate: false,
     };
   }
@@ -387,5 +398,82 @@ export class WalletService {
 
       return { reward, coinsAwarded: rewardCoins, streakDay: nextDay };
     });
+  }
+
+  /**
+   * Saved Bank & Mobile Wallet Payout Accounts
+   */
+  static async getPayoutAccounts(userId: string) {
+    return prisma.payoutAccount.findMany({
+      where: { user_id: userId },
+      orderBy: [{ is_default: 'desc' }, { created_at: 'desc' }],
+    });
+  }
+
+  static async addPayoutAccount(
+    userId: string,
+    dto: {
+      method: 'BANK_TRANSFER' | 'EASYPAISA' | 'JAZZCASH' | 'PAYPAL' | 'STRIPE';
+      account_title: string;
+      account_number: string;
+      bank_name?: string;
+      branch_code?: string;
+      is_default?: boolean;
+    }
+  ) {
+    const existingCount = await prisma.payoutAccount.count({ where: { user_id: userId } });
+    const makeDefault = dto.is_default === true || existingCount === 0;
+
+    return prisma.$transaction(async (tx) => {
+      if (makeDefault) {
+        await tx.payoutAccount.updateMany({
+          where: { user_id: userId },
+          data: { is_default: false },
+        });
+      }
+
+      return tx.payoutAccount.create({
+        data: {
+          user_id: userId,
+          method: dto.method,
+          account_title: dto.account_title.trim(),
+          account_number: dto.account_number.trim(),
+          bank_name: dto.bank_name?.trim() || null,
+          branch_code: dto.branch_code?.trim() || null,
+          is_default: makeDefault,
+        },
+      });
+    });
+  }
+
+  static async setDefaultPayoutAccount(userId: string, accountId: string) {
+    const account = await prisma.payoutAccount.findFirst({
+      where: { id: accountId, user_id: userId },
+    });
+    if (!account) {
+      throw new Error('Payout account not found.');
+    }
+
+    return prisma.$transaction(async (tx) => {
+      await tx.payoutAccount.updateMany({
+        where: { user_id: userId },
+        data: { is_default: false },
+      });
+
+      return tx.payoutAccount.update({
+        where: { id: accountId },
+        data: { is_default: true },
+      });
+    });
+  }
+
+  static async deletePayoutAccount(userId: string, accountId: string) {
+    const deleted = await prisma.payoutAccount.deleteMany({
+      where: { id: accountId, user_id: userId },
+    });
+    if (deleted.count === 0) {
+      throw new Error('Payout account not found.');
+    }
+    return { success: true, message: 'Payout account removed.' };
   }
 }

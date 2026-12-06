@@ -115,4 +115,50 @@ describe('Auth & User Registration Integration Tests (Section 4 & 16)', () => {
     expect(replayRes.status).toBe(500);
     expect(replayRes.body.error).toContain('Refresh token is invalid, revoked, or expired');
   });
+
+  test('User can register with username, login with @username, and change password', async () => {
+    const uname = `handle_${Date.now()}`;
+    const regRes = await request(app)
+      .post('/api/auth/register')
+      .send({
+        username: uname,
+        display_name: 'Handle Test User',
+        email: `${uname}@connectlive.com`,
+        password: 'OldPassword123',
+      });
+
+    expect(regRes.status).toBe(201);
+    expect(regRes.body.data.user.username).toBe(uname);
+
+    // Login using @username
+    const loginRes = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email_or_phone: `@${uname}`,
+        password: 'OldPassword123',
+      });
+
+    expect(loginRes.status).toBe(200);
+    const token = loginRes.body.data.tokens.accessToken;
+
+    // Change password
+    const chgRes = await request(app)
+      .post('/api/auth/change-password')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        current_password: 'OldPassword123',
+        new_password: 'NewPassword456',
+      });
+    expect(chgRes.status).toBe(200);
+    expect(chgRes.body.success).toBe(true);
+
+    // Login with new password succeeds
+    const reLoginRes = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email_or_phone: uname,
+        password: 'NewPassword456',
+      });
+    expect(reLoginRes.status).toBe(200);
+  });
 });

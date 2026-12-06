@@ -8,6 +8,7 @@ import {
 } from '../utils/jwt';
 
 export interface RegisterDTO {
+  username?: string;
   display_name: string;
   email?: string;
   phone?: string;
@@ -23,27 +24,70 @@ export interface LoginDTO {
   password: string;
 }
 
+function buildUsernameSeed(rawName?: string, rawEmail?: string, rawPhone?: string): string {
+  const raw = rawEmail ? rawEmail.split('@')[0] : (rawName || rawPhone || 'user');
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/[^a-z0-9_.]/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^[_.]+|[_.]+$/g, '');
+  const base = cleaned.length >= 3 ? cleaned.slice(0, 18) : `user_${cleaned || 'cl'}`;
+  const suffix = Math.floor(1000 + Math.random() * 9000);
+  return `${base}_${suffix}`;
+}
+
 export class AuthService {
   static async register(dto: RegisterDTO) {
-    if (!dto.email && !dto.phone) {
-      throw new Error('Either email or phone number is required.');
+    const emailNormalized = dto.email?.trim() ? dto.email.toLowerCase().trim() : undefined;
+    const phoneNormalized = dto.phone?.trim() ? dto.phone.trim() : undefined;
+    const requestedUsername = dto.username?.trim()
+      ? dto.username.trim().replace(/^@+/, '').toLowerCase()
+      : undefined;
+
+    if (!emailNormalized && !phoneNormalized && !requestedUsername) {
+      throw new Error('Either email, phone number, or username is required.');
     }
 
-    if (dto.email) {
+    if (requestedUsername) {
+      if (!/^[a-z0-9_.]{3,30}$/.test(requestedUsername)) {
+        throw new Error('Username must be 3-30 characters (letters, numbers, _ or .).');
+      }
+      const existingUsername = await prisma.user.findUnique({
+        where: { username: requestedUsername },
+      });
+      if (existingUsername) {
+        throw new Error('This username is already taken. Please choose another.');
+      }
+    }
+
+    if (emailNormalized) {
       const existingUser = await prisma.user.findUnique({
-        where: { email: dto.email.toLowerCase().trim() },
+        where: { email: emailNormalized },
       });
       if (existingUser) {
         throw new Error('An account with this email already exists.');
       }
     }
 
-    if (dto.phone) {
+    if (phoneNormalized) {
       const existingPhone = await prisma.user.findUnique({
-        where: { phone: dto.phone.trim() },
+        where: { phone: phoneNormalized },
       });
       if (existingPhone) {
         throw new Error('An account with this phone number already exists.');
+      }
+    }
+
+    // Generate unique username automatically if user didn't provide one
+    let finalUsername = requestedUsername;
+    if (!finalUsername) {
+      for (let i = 0; i < 5; i++) {
+        const candidate = buildUsernameSeed(dto.display_name, emailNormalized, phoneNormalized);
+        const clash = await prisma.user.findUnique({ where: { username: candidate } });
+        if (!clash) {
+          finalUsername = candidate;
+          break;
+        }
       }
     }
 
@@ -67,9 +111,10 @@ export class AuthService {
     const user = await prisma.$transaction(async (tx) => {
       const createdUser = await tx.user.create({
         data: {
+          username: finalUsername,
           display_name: dto.display_name.trim(),
-          email: dto.email ? dto.email.toLowerCase().trim() : null,
-          phone: dto.phone ? dto.phone.trim() : null,
+          email: emailNormalized || null,
+          phone: phoneNormalized || null,
           password_hash,
           role: assignedRole,
           country_code: (dto.country_code || 'US').toUpperCase(),
@@ -154,9 +199,19 @@ export class AuthService {
       },
     });
 
+    const fullUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      include: {
+        coin_wallet: true,
+        creator_profile: true,
+        creator_wallet: true,
+      },
+    });
+
     return {
       user: {
         id: user.id,
+        username: user.username,
         display_name: user.display_name,
         email: user.email,
         phone: user.phone,
@@ -164,6 +219,9 @@ export class AuthService {
         country_code: user.country_code,
         preferred_language: user.preferred_language,
         avatar_url: user.avatar_url,
+        coin_wallet: fullUser?.coin_wallet || null,
+        creator_profile: fullUser?.creator_profile || null,
+        creator_wallet: fullUser?.creator_wallet || null,
       },
       tokens: {
         accessToken,
@@ -173,13 +231,20 @@ export class AuthService {
   }
 
   static async login(dto: LoginDTO) {
-    const identifier = dto.email_or_phone.trim();
-    const isEmail = identifier.includes('@');
+    const rawIdentifier = dto.email_or_phone.trim();
+    const cleanedHandle = rawIdentifier.replace(/^@+/, '').toLowerCase();
+    const isEmail = rawIdentifier.includes('@') && !rawIdentifier.startsWith('@');
 
     const user = await prisma.user.findFirst({
       where: isEmail
-        ? { email: identifier.toLowerCase() }
-        : { phone: identifier },
+        ? { email: rawIdentifier.toLowerCase() }
+        : {
+            OR: [
+              { username: cleanedHandle },
+              { phone: rawIdentifier },
+              { email: rawIdentifier.toLowerCase() },
+            ],
+          },
       include: {
         coin_wallet: true,
         creator_profile: true,
@@ -220,6 +285,7 @@ export class AuthService {
     return {
       user: {
         id: user.id,
+        username: user.username,
         display_name: user.display_name,
         email: user.email,
         phone: user.phone,
@@ -227,6 +293,7 @@ export class AuthService {
         country_code: user.country_code,
         preferred_language: user.preferred_language,
         avatar_url: user.avatar_url,
+        bio: user.bio,
         coin_wallet: user.coin_wallet,
         creator_profile: user.creator_profile,
         creator_wallet: user.creator_wallet,
@@ -300,6 +367,26 @@ export class AuthService {
     return { success: true };
   }
 
+  static async changePassword(userId: string, currentPassword: string, newPassword: string) {
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) {
+      throw new Error('User not found.');
+    }
+
+    const isValid = await comparePassword(currentPassword, user.password_hash);
+    if (!isValid) {
+      throw new Error('Current password is incorrect.');
+    }
+
+    const newHash = await hashPassword(newPassword);
+    await prisma.user.update({
+      where: { id: userId },
+      data: { password_hash: newHash },
+    });
+
+    return { success: true, message: 'Password updated successfully.' };
+  }
+
   static async getMe(userId: string) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -308,6 +395,9 @@ export class AuthService {
         creator_profile: true,
         creator_rate: true,
         creator_wallet: true,
+        payout_accounts: {
+          orderBy: [{ is_default: 'desc' }, { created_at: 'desc' }],
+        },
       },
     });
 
@@ -315,6 +405,7 @@ export class AuthService {
       throw new Error('User not found.');
     }
 
-    return user;
+    const { password_hash: _pw, ...safeUser } = user;
+    return safeUser;
   }
 }

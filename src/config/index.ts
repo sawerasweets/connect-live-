@@ -7,8 +7,8 @@ export const config = {
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET || 'connectlive_access_jwt_secret_key_production_grade_32char',
     refreshSecret: process.env.JWT_REFRESH_SECRET || 'connectlive_refresh_jwt_secret_key_production_grade_32char',
-    accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
-    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
+    accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '7d',
+    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '30d',
   },
   platform: {
     defaultCommissionPercent: parseFloat(process.env.DEFAULT_COMMISSION_PERCENT || '20'),

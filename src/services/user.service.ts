@@ -58,6 +58,7 @@ export class UserService {
     if (filters.query) {
       whereClause.OR = [
         { display_name: { contains: filters.query } },
+        { username: { contains: filters.query } },
         { bio: { contains: filters.query } },
       ];
     }
@@ -69,6 +70,7 @@ export class UserService {
         skip: offset,
         select: {
           id: true,
+          username: true,
           display_name: true,
           avatar_url: true,
           bio: true,
@@ -109,6 +111,7 @@ export class UserService {
       where: { id: targetUserId },
       select: {
         id: true,
+        username: true,
         display_name: true,
         avatar_url: true,
         bio: true,
@@ -178,16 +181,45 @@ export class UserService {
   }
 
   static async updateProfile(userId: string, data: {
+    username?: string;
     display_name?: string;
+    phone?: string;
     avatar_url?: string;
     bio?: string;
     preferred_language?: string;
     country_code?: string;
   }) {
+    let normalizedUsername: string | undefined;
+    if (data.username && data.username.trim().length > 0) {
+      normalizedUsername = data.username.trim().replace(/^@+/, '').toLowerCase();
+      if (!/^[a-z0-9_.]{3,30}$/.test(normalizedUsername)) {
+        throw new Error('Username must be 3-30 characters (letters, numbers, _ or .).');
+      }
+      const existing = await prisma.user.findFirst({
+        where: { username: normalizedUsername, id: { not: userId } },
+      });
+      if (existing) {
+        throw new Error('This username is already taken.');
+      }
+    }
+
+    let normalizedPhone: string | undefined;
+    if (data.phone && data.phone.trim().length > 0) {
+      normalizedPhone = data.phone.trim();
+      const existingPhone = await prisma.user.findFirst({
+        where: { phone: normalizedPhone, id: { not: userId } },
+      });
+      if (existingPhone) {
+        throw new Error('This phone number is already linked to another account.');
+      }
+    }
+
     return prisma.user.update({
       where: { id: userId },
       data: {
+        ...(normalizedUsername && { username: normalizedUsername }),
         ...(data.display_name && { display_name: data.display_name.trim() }),
+        ...(normalizedPhone !== undefined && { phone: normalizedPhone }),
         ...(data.avatar_url && { avatar_url: data.avatar_url }),
         ...(data.bio !== undefined && { bio: data.bio }),
         ...(data.preferred_language && { preferred_language: data.preferred_language.toLowerCase() }),
@@ -195,7 +227,10 @@ export class UserService {
       },
       select: {
         id: true,
+        username: true,
         display_name: true,
+        email: true,
+        phone: true,
         avatar_url: true,
         bio: true,
         role: true,
